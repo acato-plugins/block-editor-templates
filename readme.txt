@@ -2,9 +2,9 @@
 Contributors: acato, rockfire, paulacato, rmpel, eyalacato
 Tags: block editor, gutenberg, block templates
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 
@@ -84,7 +84,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 1.4.0 =
-Release Date: unreleased
+Release Date: December 9th, 2026
 
 Feature: A theme can lay out its previews with its own abet-preview.php, like the plugin's templates/abet-preview.php.
 Feature: Developers can look up the published template of a special page with `\Acato\Block_Editor_Templates\Admin\Admin::get_special_template_post_id( $slug )`, for example to adjust the main query before the page is rendered. The answer is cached until a template changes.
