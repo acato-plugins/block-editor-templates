@@ -42,6 +42,7 @@ class Plugin {
 		Settings::get_instance();
 		List_Table::get_instance();
 		Tour::get_instance();
+		Preview::get_instance();
 	}
 
 	/**

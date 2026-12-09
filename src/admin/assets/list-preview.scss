@@ -6,15 +6,21 @@
 	inline-size: 216px;
 }
 
-/* A fixed-size thumbnail of the template that links to its editor and scrolls
-   when the template is taller than the box (mouse wheel, or arrow keys once focused). */
+/* The size of a thumbnail, and the width a template is laid out at before it is scaled down to it
+   (Preview::VIEWPORT_WIDTH). */
+$abet-preview-size: 200px;
+$abet-preview-viewport: 1200px;
+
+/* A fixed-size thumbnail of the template that links to its editor and scrolls when the template is
+   taller than the box (mouse wheel, or arrow keys once its link has the focus). */
 .abet-template-preview {
+	position: relative;
 	display: block;
-	inline-size: 200px;
+	inline-size: $abet-preview-size;
 	max-inline-size: 100%;
 
-	/* A fixed height, so rows do not jump when the preview renders as it scrolls into view. */
-	block-size: 200px;
+	/* A fixed height, so rows do not jump while the thumbnails load. */
+	block-size: $abet-preview-size;
 
 	/* Physical on purpose: overflow-inline/-block are only Baseline newly available
 	   (Chrome 135, Safari 26, Firefox 69), not widely available yet. wp-admin is
@@ -26,20 +32,41 @@
 	border-radius: 2px;
 	background-color: #fff;
 
-	/* Wheel and clicks land on the link (the scroll container), not inside the preview iframe. */
-	> * {
-		pointer-events: none;
-	}
-
 	&:hover {
 		border-color: var(--wp-admin-theme-color, #3858e9);
 	}
 
-	&:focus-visible {
+	&:has(.abet-template-preview__link:focus-visible) {
 		outline: 2px solid var(--wp-admin-theme-color, #3858e9);
 		outline-offset: 1px;
-		box-shadow: none;
 	}
+}
+
+/* The link covers the visible box and stays there while the thumbnail scrolls, so a click anywhere opens
+   the editor, and the mouse wheel still scrolls the box (the link is inside it). */
+.abet-template-preview__link {
+	position: sticky;
+	z-index: 1;
+	inset-block-start: 0;
+	display: block;
+	block-size: 100%;
+	margin-block-end: -$abet-preview-size;
+
+	&:focus {
+		box-shadow: none;
+		outline: 0;
+	}
+}
+
+/* The template at the site's width, scaled down to the thumbnail. `zoom` scales its layout size too
+   (unlike `scale`), so the box scrolls through exactly the scaled height. The script sets the height. */
+.abet-template-preview__frame {
+	display: block;
+	inline-size: $abet-preview-viewport;
+	block-size: $abet-preview-viewport;
+	border: 0;
+	zoom: calc($abet-preview-size / $abet-preview-viewport);
+	pointer-events: none;
 }
 
 .abet-list-meta {

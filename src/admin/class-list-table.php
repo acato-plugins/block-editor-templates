@@ -8,15 +8,15 @@
 
 namespace Acato\Block_Editor_Templates\Admin;
 
+use Acato\Block_Editor_Templates\Preview;
 use WP_Post;
 use WP_Screen;
 
 /**
  * Adds the Preview, Created by and Modified by columns to the template list tables.
  *
- * Each column can be switched off in the settings (see Settings). The preview renders the
- * template's blocks with the block editor's own BlockPreview, so this screen loads the editor
- * scripts of every registered block - the same way the Customizer's widget editor does.
+ * Each column can be switched off in the settings (see Settings). The preview is a lazily loaded
+ * iframe of the template as the site renders it (see Preview), so this screen loads no block editor.
  *
  * @package    Acato\Block_Editor_Templates
  * @subpackage Acato\Block_Editor_Templates\Admin
@@ -127,16 +127,12 @@ class List_Table {
 	}
 
 	/**
-	 * Whether the preview is switched on and can run here.
-	 *
-	 * BlockPreview needs the block editor settings API of WordPress 5.8+ and a build of the script.
+	 * Whether the preview is switched on.
 	 *
 	 * @return bool
 	 */
 	private static function preview_enabled() {
-		return Settings::enabled( 'preview' )
-			&& function_exists( 'get_block_editor_settings' )
-			&& file_exists( ABET_ABSPATH . ABET_ASSETS_DIR . self::ENTRY . '.js' );
+		return Settings::enabled( 'preview' );
 	}
 
 	/**
@@ -240,11 +236,12 @@ class List_Table {
 	}
 
 	/**
-	 * Render the preview cell: the stored block markup, which the script renders with BlockPreview.
+	 * Render the preview cell: a thumbnail of the template as the site renders it, see Preview.
 	 *
-	 * The cell is a link to the editor and also the scroll container of a tall template. It stays
-	 * in the tab order, so keyboard users can focus it and scroll it with the arrow keys, and it is
-	 * named after the template, because the rendered preview inside is not readable text.
+	 * The iframe loads only when it scrolls near the viewport, and its page runs no scripts (sandbox). It is
+	 * hidden from assistive technology, because the rendered preview is not readable text at this size: the
+	 * link over it, named after the template, opens the editor. The cell is also the scroll container of a
+	 * tall template, and the link stays in the tab order, so keyboard users can scroll it too.
 	 *
 	 * @param WP_Post $post The template post.
 	 *
@@ -260,11 +257,9 @@ class List_Table {
 			return;
 		}
 
-		$edit_link = get_edit_post_link( $post->ID );
-
 		printf(
-			'<a class="abet-template-preview" href="%1$s" aria-label="%2$s" data-content="%3$s"></a>',
-			esc_url( (string) $edit_link ),
+			'<div class="abet-template-preview"><a class="abet-template-preview__link" href="%1$s" aria-label="%2$s"></a><iframe class="abet-template-preview__frame" src="%3$s" loading="lazy" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true" title=""></iframe></div>',
+			esc_url( (string) get_edit_post_link( $post->ID ) ),
 			esc_attr(
 				sprintf(
 					/* translators: %s: template title. */
@@ -272,7 +267,7 @@ class List_Table {
 					get_the_title( $post )
 				)
 			),
-			esc_attr( $post->post_content )
+			esc_url( Preview::url( $post ) )
 		);
 	}
 
@@ -447,28 +442,17 @@ class List_Table {
 	}
 
 	/**
-	 * Load what BlockPreview needs to render the templates as the editor does.
-	 *
-	 * Mirrors how core sets up the Customizer's widget block editor: every registered block's editor
-	 * script and style (through 'enqueue_block_editor_assets'), the server-side block definitions and
-	 * categories, and the editor settings, which carry the theme's editor styles and the assets for
-	 * the preview iframes.
+	 * Load the preview script: it fits each thumbnail's height to its template, and scrolls a focused one
+	 * with the keyboard. It has no dependencies.
 	 *
 	 * @return void
 	 */
 	public static function enqueue_preview_assets() {
+		if ( ! file_exists( ABET_ABSPATH . ABET_ASSETS_DIR . self::ENTRY . '.js' ) ) {
+			return;
+		}
+
 		$asset = Admin::script_asset( self::ENTRY );
-
-		// Load the editor scripts and styles of all registered blocks on this non-editor screen.
-		add_filter( 'should_load_block_editor_scripts_and_styles', '__return_true' );
-
-		$context  = new \WP_Block_Editor_Context( [ 'name' => 'core/edit-post' ] );
-		$settings = get_block_editor_settings( [], $context );
-
-		// A preview shows what a template holds; it is not an editor for any one post type. Without a post
-		// in the context, filters on 'allowed_block_types_all' that restrict blocks per post type would
-		// leave the template's own blocks disallowed, and blocks that check this render a warning instead.
-		$settings['allowedBlockTypes'] = true;
 
 		wp_enqueue_script(
 			self::HANDLE,
@@ -477,35 +461,6 @@ class List_Table {
 			$asset['version'] ?? ABET_VERSION,
 			true
 		);
-		wp_add_inline_script(
-			self::HANDLE,
-			'window.abetListPreview = ' . wp_json_encode( [ 'settings' => $settings ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ';',
-			'before'
-		);
-
-		if ( function_exists( 'get_block_editor_server_block_settings' ) ) {
-			wp_add_inline_script(
-				'wp-blocks',
-				'wp.blocks.unstable__bootstrapServerSideBlockDefinitions(' . wp_json_encode( get_block_editor_server_block_settings(), JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ');'
-			);
-		}
-		wp_add_inline_script(
-			'wp-blocks',
-			sprintf( 'wp.blocks.setCategories( %s );', wp_json_encode( get_block_categories( $context ), JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) ),
-			'after'
-		);
-
-		// The blocks' editor scripts register them; their styles are not wanted on this page. Themes and
-		// plugins also enqueue front-end and editor-canvas CSS on this hook, which would restyle the whole
-		// admin screen. The preview iframes get the styles they need from the editor settings instead.
-		$styles_before = wp_styles()->queue;
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Firing core's own hook, as core does for the Customizer's block editor.
-		do_action( 'enqueue_block_editor_assets' );
-		foreach ( array_diff( wp_styles()->queue, $styles_before ) as $handle ) {
-			wp_dequeue_style( $handle );
-		}
-
-		wp_enqueue_style( 'wp-block-editor' );
 	}
 
 	/**
