@@ -14,7 +14,7 @@ use WP_Post;
  * Renders a template's blocks as the site does, for the thumbnails in the template lists.
  *
  * Each thumbnail is a lazily loaded iframe of this page, so the list screen loads no block editor at all.
- * The page is a front-end request, so the theme's own styles apply, as on the site. It prints no scripts,
+ * The page is a front-end request, so the theme's own styles apply, as on the site. It holds no scripts,
  * and the iframe is sandboxed: tracking or block scripts don't run in a thumbnail.
  *
  * A theme can lay the page out with its own abet-preview.php, see templates/abet-preview.php.
@@ -147,6 +147,24 @@ class Preview {
 			$template = ABET_ABSPATH . 'templates/abet-preview.php';
 		}
 
+		// Themes and plugins also print scripts straight into wp_head and wp_footer, outside the queue above.
+		ob_start( [ self::class, 'strip_scripts' ] );
 		include $template;
+		ob_end_flush();
+	}
+
+	/**
+	 * Remove every script from the thumbnail page, and every noscript fallback.
+	 *
+	 * The sandbox would block the scripts anyway, but each blocked one is a warning in the browser's console.
+	 * In a page that can't run scripts the browser shows the noscript fallbacks instead, such as a tag manager's
+	 * tracking iframe, which would count every thumbnail as a visit.
+	 *
+	 * @param string $html The thumbnail page.
+	 *
+	 * @return string
+	 */
+	public static function strip_scripts( $html ) {
+		return (string) preg_replace( '#<(script|noscript)\b[^>]*>.*?</\1\s*>#is', '', $html );
 	}
 }
