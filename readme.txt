@@ -86,9 +86,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 = 1.4.0 =
 Release Date: unreleased
 
+Feature: A theme can lay out its previews with its own abet-preview.php, like the plugin's templates/abet-preview.php.
+Feature: Developers can look up the published template of a special page with `\Acato\Block_Editor_Templates\Admin\Admin::get_special_template_post_id( $slug )`, for example to adjust the main query before the page is rendered. The answer is cached until a template changes.
 Performance: The template lists no longer load the block editor to draw their previews. Each preview is now the template as the site renders it, with the theme's own styles, loaded only when it scrolls into view and without running any scripts. On a site with many blocks this removes some 200 scripts and about 1 MB of HTML from every template list, and the block markup of every template is no longer in the page.
 Fix: Previews show the theme's styles also when the theme only loads its editor styles on editor screens.
-Feature: A theme can lay out its previews with its own abet-preview.php, like the plugin's templates/abet-preview.php.
 
 = 1.3.0 =
 Release Date: November 26th, 2026
