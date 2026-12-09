@@ -2025,11 +2025,15 @@ class Admin {
 	/**
 	 * Get the ID of the published template post for a special page slug.
 	 *
+	 * Public, so a theme or plugin can find the template of one of its special pages (see self::special_pages())
+	 * before it is rendered, for example in `pre_get_posts` to match the main query to the template's blocks.
+	 * The answer is cached until a template changes, so calling it on every request costs no query.
+	 *
 	 * @param string $slug The special page slug as stored in the _template_for_special meta.
 	 *
 	 * @return int The post ID, or 0 when there is no published template.
 	 */
-	private static function get_special_template_post_id( $slug ) {
+	public static function get_special_template_post_id( $slug ) {
 		return self::lookup(
 			'special-templates:' . $slug,
 			static function () use ( $slug ) {
