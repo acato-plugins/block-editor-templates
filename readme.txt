@@ -83,6 +83,11 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 1.4.0 =
+Release Date: unreleased
+
+Feature: Developers can look up the published template of a special page with `\Acato\Block_Editor_Templates\Admin\Admin::get_special_template_post_id( $slug )`, for example to adjust the main query before the page is rendered. The answer is cached until a template changes.
+
 = 1.3.0 =
 Release Date: November 26th, 2026
 
